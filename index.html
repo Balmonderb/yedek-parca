@@ -428,6 +428,9 @@ th .kol-x { border: 0; background: rgba(255,255,255,.25); color: #fff; border-ra
 .mara-bilgi { margin-top: 8px; font-size: 12.5px; color: var(--ok); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .mara-bilgi .btn { margin-left: auto; }
 .amb { border-style: dashed; }
+body:not(.mobil) .mara { background: rgba(15,23,42,.45); align-items: center; padding: 40px 0; }
+body:not(.mobil) .mara-ust { width: min(820px, 94vw); border-radius: 14px 14px 0 0; padding-top: 14px; }
+body:not(.mobil) .mara-sonuc { width: min(820px, 94vw); background: var(--bg); border-radius: 0 0 14px 14px; flex: 1; }
 .amb-0 { opacity: .6; }
 .amb-etk { background: #ede7f6; color: #5e35b1; }
 .amb-bas { margin: 14px 2px 8px; font-weight: 700; font-size: 13px; color: var(--ink); border-top: 1px solid var(--line); padding-top: 12px; }
@@ -1425,7 +1428,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   "use strict";
   var C = window.Core, Seal = window.Seal;
   var MK = "/*" + "V*/";
-  var SURUM = "Sürüm 2026-12-02e · PWA";
+  var SURUM = "Sürüm 2026-12-02f · PWA";
 
   /* ---------- şablon (kendini kaydetmek için) ---------- */
   var TEMPLATE = (function () {
@@ -1663,6 +1666,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       '<div class="bilgi-serit" id="serit"></div><div id="bantlar"></div>' +
       '<div id="sekmeler"></div>' +
       '<div class="arac"><div class="cipler" id="cipler"></div><div class="sag">' +
+      '<button class="btn kucuk" id="b-ambar" title="Kendi listende olmayan, ambarda (IEB/IZE) olan malzemeleri ara">📦 Ambarda ara</button>' +
       '<button class="btn kucuk" id="b-takip" hidden title="Teslimi geçmiş ve tarih bekleyen satınalma talepleri">⏰ Satınalma takibi <span class="rozet" hidden></span></button>' +
       (a ? '<button class="btn kucuk" id="b-talep" title="Talep girilmesi gereken kalemleri PDF veya Excel olarak al">📄 Talep listesi</button>' +
         '<button class="btn kucuk" id="b-sistem" title="Yeni sistem oluştur ve ilk kalemini ekle">＋ Yeni Sistem</button>' +
@@ -1706,6 +1710,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
     $("b-biten").onclick = openBiten;
     $("b-takip").onclick = function () { openTakip(false); };
+    $("b-ambar").onclick = function () { mobilAra("amb"); };
     updateFormBadge(); gorunumUygula(); mobilNav();
   }
   function renderAll() { renderBanners(); renderTabs(); renderChips(); renderTable(); }
@@ -3708,11 +3713,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       '<div class="mk-m amb-btn"><button class="btn kucuk" data-kop="' + esc(a.k) + '">📋 Kodu kopyala</button>' + (yeni ? '<button class="btn kucuk" data-ekle="' + esc(a.k) + '">＋ Panele ekle</button>' : "") + "</div></div>";
   }
 
-  function mobilAra() {
-    var kap = "", son = LS.get("son_ara", []) || [];
+  function mobilAra(ilk) {
+    var kap = typeof ilk === "string" ? ilk : "", son = LS.get("son_ara", []) || [];
     var ov = document.createElement("div"); ov.className = "mara";
     ov.innerHTML = '<div class="mara-ust"><div class="mara-in">🔍<input type="text" inputmode="search" id="ma-q" placeholder="Kod, tanım, raf… (ambar dahil)" autocomplete="off" enterkeyhint="search"><button id="ma-x" title="Kapat">✕</button></div>' +
-      '<div class="mara-cip" id="ma-son"></div><div class="mara-cip" id="ma-kap">' + ARA_KAPSAM.map(function (k) { return '<button data-k="' + k[0] + '"' + (k[0] === "" ? ' class="aktif"' : "") + ">" + k[1] + "</button>"; }).join("") + "</div>" +
+      '<div class="mara-cip" id="ma-son"></div><div class="mara-cip" id="ma-kap">' + ARA_KAPSAM.map(function (k) { return '<button data-k="' + k[0] + '"' + (k[0] === kap ? ' class="aktif"' : "") + ">" + k[1] + "</button>"; }).join("") + "</div>" +
       '<div id="ma-bilgi" class="mara-bilgi"></div></div><div class="mara-sonuc" id="ma-sonuc"></div>';
     document.body.appendChild(ov);
     var q = ov.querySelector("#ma-q");
@@ -3765,12 +3770,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         (!top && !amb.length ? '<p class="soluk" style="padding:14px">Sonuç yok.' + (S.erp && (S.erp.IEB || S.erp.IZE) ? "" : " Ambar araması için IEB/IZE dosyasını yükleyin.") + "</p>" : "");
     }
     function kaydetSon() { var v = C.trim(q.value); if (!v) return; son = [v].concat(son.filter(function (x) { return x !== v; })).slice(0, 6); LS.set("son_ara", son); sonCiz(); }
-    function kapat() { ov.remove(); }
+    function esc_(e) { if (e.key === "Escape" && document.body.contains(ov) && !document.querySelector(".perde")) kapat(); }
+    function kapat() { ov.remove(); document.removeEventListener("keydown", esc_); }
+    document.addEventListener("keydown", esc_);
     sonCiz(); ara(); setTimeout(function () { q.focus(); }, 50);
     q.addEventListener("input", function () { clearTimeout(T); T = setTimeout(ara, 180); });
     q.addEventListener("keydown", function (e) { if (e.key === "Enter") { kaydetSon(); q.blur(); } });
     ov.querySelector("#ma-x").onclick = kapat;
     ov.addEventListener("click", function (e) {
+      if (e.target === ov) { kapat(); return; }
       var s = e.target.closest("[data-s]"); if (s) { q.value = s.getAttribute("data-s"); ara(); return; }
       var k = e.target.closest("#ma-kap [data-k]"); if (k) { kap = k.getAttribute("data-k"); ov.querySelectorAll("#ma-kap button").forEach(function (x) { x.classList.toggle("aktif", x === k); }); ara(); return; }
       if (e.target.closest("#ma-amb")) { e.preventDefault(); var hb = ov.querySelector(".amb-bas"); if (hb) hb.scrollIntoView({ behavior: "smooth" }); return; }

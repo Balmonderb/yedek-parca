@@ -357,6 +357,14 @@ th .kol-x { border: 0; background: rgba(255,255,255,.25); color: #fff; border-ra
 .resim-sec button { border: 0; background: var(--surface); color: var(--ink); padding: 5px 10px; font-size: 12px; cursor: pointer; border-right: 1px solid var(--line); }
 .resim-sec button:last-child { border-right: 0; }
 .resim-sec button.aktif { background: var(--brand2); color: #fff; font-weight: 700; }
+
+/* ---- C adımı: satınalma takibi ---- */
+.etk.gecikmis { background: var(--bad); color: #fff; font-weight: 700; }
+.tk-grup { margin-bottom: 14px; }
+.tk-bas { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 10px; background: var(--surface2); border: 1px solid var(--line); border-radius: 8px 8px 0 0; }
+.tk-bas .soluk { margin-left: auto; font-size: 12px; }
+.tk-bas.atanmamis b { color: var(--bad); }
+.tk-grup .kay { border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; }
 /* ---- mobil / PWA ---- */
 #uygulama { height: 100vh; height: 100dvh; }
 .ust { padding-top: max(10px, env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
@@ -924,8 +932,18 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   function isImalatText(text) { return RX_IML.test(String(text || "")); }
 
   /* ---------- dosya türü tanıma ---------- */
+  var TR_BOZUK = /[ýþðÝÞÐ]/, TR_HARITA = { "ý": "ı", "þ": "ş", "ð": "ğ", "Ý": "İ", "Þ": "Ş", "Ð": "Ğ" };
+  function trOnar(rows) {
+    /* Oracle'ın .xls dosyalarında kod sayfası kaydı yok; Türkçe harfler Batı Avrupa (1252) olarak okunuyor.
+       Bozuk harfler doğru Türkçe harflerden açıkça fazlaysa altı harfi geri çevir. */
+    var boz = 0, dog = 0, lim = Math.min(rows.length, 400);
+    for (var r = 0; r < lim; r++) { var row = rows[r] || []; for (var c = 0; c < row.length; c++) { var v = row[c]; if (typeof v !== "string") continue; boz += (v.match(/[ýþðÝÞÐ]/g) || []).length; dog += (v.match(/[ışğİŞĞ]/g) || []).length; } }
+    if (boz < 5 || boz <= dog) return rows;
+    for (r = 0; r < rows.length; r++) { row = rows[r]; if (!row) continue; for (c = 0; c < row.length; c++) if (typeof row[c] === "string" && TR_BOZUK.test(row[c])) row[c] = row[c].replace(/[ýþðÝÞÐ]/g, function (ch) { return TR_HARITA[ch]; }); }
+    return rows;
+  }
   function sheetRows(XLSX, ws) {
-    return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: false });
+    return trOnar(XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: false }));
   }
   function findHeaderRow(rows, must) {
     var lim = Math.min(rows.length, 30);
@@ -978,7 +996,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 
   /* Satınalma: kompakt satırlar */
   var SAT_COLS = ["talep sahibi", "malzeme no", "talep no", "talep sira no", "istenen miktar", "gelen miktar", "teslim durumu",
-    "ss durumu", "talep tarihi", "gelecegi tarih", "gelis tarihi", "tedarikci unvani", "talep basligi", "malzeme adi", "olcu birimi", "satinalmaci"];
+    "ss durumu", "talep tarihi", "gelecegi tarih", "gelis tarihi", "tedarikci unvani", "talep basligi", "malzeme adi", "olcu birimi", "satinalmaci", "statu"];
+  /* Oracle statüleri: EKSİK = tüketimde otomatik açılan taslak talep; GERİ DÖNDÜ / REDDEDİLDİ / İPTAL = geçersiz. Bunlar panele alınmaz. */
+  var STATU_DIS = /^(eksik|geri dondu|reddedildi|iptal)/;
   function parseSatinalma(XLSX, rows) {
     var h = findHeaderRow(rows, ["talep sahibi", "malzeme no", "talep no"]);
     if (h < 0) throw new Error("Satınalma dosyasında başlıklar bulunamadı");
@@ -990,6 +1010,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       var kod = normCode(row[ci[1]]), tno = trim(row[ci[2]]);
       if (!kod && !tno) continue;
       function g(i) { return ci[i] >= 0 ? row[ci[i]] : null; }
+      if (STATU_DIS.test(fold(trim(g(16))))) continue;
       out.push({
         ks: trim(g(0)), kod: kod, no: tno, sira: trim(g(3)), ist: num(g(4)), gel: num(g(5)),
         td: trUpper(trim(g(6))), ss: trUpper(trim(g(7))),
@@ -1329,7 +1350,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   "use strict";
   var C = window.Core, Seal = window.Seal;
   var MK = "/*" + "V*/";
-  var SURUM = "Sürüm 2026-12-02b · PWA";
+  var SURUM = "Sürüm 2026-12-02c · PWA";
 
   /* ---------- şablon (kendini kaydetmek için) ---------- */
   var TEMPLATE = (function () {
@@ -1567,6 +1588,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       '<div class="bilgi-serit" id="serit"></div><div id="bantlar"></div>' +
       '<div id="sekmeler"></div>' +
       '<div class="arac"><div class="cipler" id="cipler"></div><div class="sag">' +
+      '<button class="btn kucuk" id="b-takip" hidden title="Teslimi geçmiş ve tarih bekleyen satınalma talepleri">⏰ Satınalma takibi <span class="rozet" hidden></span></button>' +
       (a ? '<button class="btn kucuk" id="b-talep" title="Talep girilmesi gereken kalemleri PDF veya Excel olarak al">📄 Talep listesi</button>' +
         '<button class="btn kucuk" id="b-sistem" title="Yeni sistem oluştur ve ilk kalemini ekle">＋ Yeni Sistem</button>' +
         '<button class="btn kucuk" id="b-biten" title="Önceki IEB/IZE dosyasında olup son dosyada olmayan kalemler">📉 Biten stoklar <span class="rozet" hidden></span></button>' +
@@ -1608,6 +1630,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       $("b-talep").onclick = function () { openTalepList(); };
     }
     $("b-biten").onclick = openBiten;
+    $("b-takip").onclick = function () { openTakip(false); };
     updateFormBadge(); gorunumUygula();
   }
   function renderAll() { renderBanners(); renderTabs(); renderChips(); renderTable(); }
@@ -1627,7 +1650,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (w.length) b.push('<div class="bant ' + (Math.max(e1, e2, e3) >= 9 ? "kirmizi" : "sari") + '">⏰ Hatırlatma: ' + w.join(", ") + " güncellenmedi." + (admin() ? ' <button class="btn kucuk" data-act="yukle">Dosya yükle</button>' : "") + "</div>");
     if (admin() && m.initPw && !PW_NEW.admin) b.push('<div class="bant mavi">🔑 İlk kurulum şifreleri kullanılıyor. <button class="btn kucuk ana" data-act="sifre">Şifreleri değiştir</button></div>');
     if (VERI_KAYNAK === "cache" || VERI_KAYNAK === "eski") b.unshift('<div class="bant sari">📴 GitHub\'daki güncel veriye ulaşılamadı; bu cihazdaki son kopya gösteriliyor. İnternet bağlantısını kontrol edip paneli yeniden açın. <b>Bu durumda değişiklik yüklemeyin.</b></div>');
-    $("bantlar").innerHTML = b.join(""); bitenRozet();
+    $("bantlar").innerHTML = b.join(""); bitenRozet(); takipRozet();
     $("bantlar").onclick = function (e) {
       var x = e.target.closest("[data-act]"); if (!x) return;
       var a = x.getAttribute("data-act");
@@ -1824,7 +1847,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         if (d.ortak) v += ' <span class="etk e-ortak" title="Bu stok ' + d.ortak.n + ' satırda ortak">↔ ' + d.ortak.n + "</span>";
         break;
       case "talep":
-        v = d.sat.slice(0, 2).map(function (s) { return '<span class="etk d-' + s.du.split(" ")[0] + '">' + esc(s.t.no) + " · " + esc(s.du) + "</span>"; }).join(" ");
+        var bg = todayISO();
+        v = d.sat.slice(0, 2).map(function (s) {
+          var gg = gecikme(s.t, bg);
+          return gg > 0 ? '<span class="etk gecikmis" title="Geleceği tarih: ' + isoDay(s.t.gt) + (s.t.sa ? " · Satınalmacı: " + esc(s.t.sa) : "") + '">' + esc(s.t.no) + " · Gecikmiş · " + gg + " gün</span>"
+            : '<span class="etk d-' + s.du.split(" ")[0] + '">' + esc(s.t.no) + " · " + esc(s.du) + "</span>";
+        }).join(" ");
         if (d.sat.length > 2) v += ' <span class="soluk">+' + (d.sat.length - 2) + "</span>";
         break;
       case "not": v = esc(it.not); break;
@@ -2457,10 +2485,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     m.q("#p-hic").onclick = function () { m.qa("[data-p]").forEach(function (c) { c.checked = false; }); };
   }
   function openSatSelect(rows, name) {
-    var fb = satFilterBody(rows, S.sat && S.sat.sel);
+    var tumKisi = {}; rows.forEach(function (t) { if (t.ks) tumKisi[t.ks] = 1; });
+    var vk = varsayilanKisiler(Object.keys(tumKisi));
+    var onceki = (S.sat && S.sat.sel) || {};
+    var fb = satFilterBody(rows, { persons: vk.length ? vk : onceki.persons, statuses: onceki.statuses, from: "", to: "" });
     var m = modal({ size: "orta", head: "<h2>Satınalma dosyası</h2><div class=\"alt\">" + esc(name) + " · " + fmt(rows.length) + " talep satırı · " + isoDay(fb.dates[0]) + " – " + isoDay(fb.dates[fb.dates.length - 1]) + "</div>",
       body: '<p style="margin-top:0">Hangi tarih aralığındaki, hangi kişilerin ve hangi durumdaki talepleri kalem kodlarının yanında görmek istiyorsunuz?</p>' + fb.html +
-        '<p class="soluk" style="margin-bottom:0">Not: "Eksik talep" hesabında açık talepler bu seçimden bağımsız olarak, dosyadaki tüm kişiler için sayılır.</p>',
+        '<p class="soluk" style="margin-bottom:0">Varsayılan olarak Hüseyin Kaya, Okan Doğan ve Fikri Erbey Polat seçilidir; diğer kişileri elle işaretleyebilirsiniz. Oracle\'daki EKSİK (otomatik taslak), GERİ DÖNDÜ, REDDEDİLDİ ve İPTAL statülü satırlar alınmadı. "Eksik talep" hesabında açık talepler bu seçimden bağımsız olarak tüm kişiler için sayılır.</p>',
       foot: '<button class="btn" data-x>Vazgeç</button><button class="btn ana" id="tam">Yükle</button>' });
     bindPersonButtons(m);
     m.q("#tam").onclick = function () {
@@ -2469,7 +2500,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       delete sel._none;
       S.sat = { date: new Date().toISOString(), file: name, rows: rows, sel: sel };
       m.close(); recompute(); markDirty("Satınalma yüklendi (" + name + ", " + rows.length + " satır)"); renderAll();
-      toast("Satınalma yüklendi. Kalıcı olması için Kaydet'e basın.", "iyi");
+      toast("Satınalma yüklendi. Kalıcı olması için GitHub'a yükleyin.", "iyi");
+      setTimeout(function () { openTakip(true); }, 400);
     };
   }
 
@@ -2705,11 +2737,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if (!S.sat || !S.sat.rows || !S.sat.rows.length) { ic.innerHTML = '<p class="soluk">Henüz satınalma dosyası yüklenmedi.</p>'; return; }
       var fb = satFilterBody(S.sat.rows, S.sat.sel);
       ic.innerHTML = '<p style="margin-top:0">Dosya: <b>' + esc(S.sat.file || "") + "</b> · " + fmt(S.sat.rows.length) + " satır · yüklenme " + trDateTime(S.sat.date) + "</p>" + fb.html +
+        '<div class="alan" style="max-width:360px;margin-top:10px"><label for="s-gun">⌛ Tarih bekleyen: talep kaç günden eskiyse listelensin?</label><input id="s-gun" type="number" min="1" step="1" value="' + tarihGun() + '"></div>' +
         '<div style="margin-top:12px;text-align:right"><button class="btn ana" id="s-uygula">Uygula</button></div>';
       bindPersonButtons(m);
       ic.querySelector("#s-uygula").onclick = function () {
         var sel = readSatFilter(m, fb.persons); if (sel._none) { toast("En az bir kişi seçin.", "kotu"); return; } delete sel._none;
-        S.sat.sel = sel; recompute(); markDirty("Satınalma filtresi değiştirildi"); renderAll(); toast("Filtre uygulandı.", "iyi");
+        S.sat.sel = sel; S.opts = S.opts || {}; var gg = parseInt(ic.querySelector("#s-gun").value, 10); if (gg > 0) S.opts.tarihGun = gg;
+        recompute(); markDirty("Satınalma filtresi değiştirildi"); renderAll(); toast("Filtre uygulandı.", "iyi");
       };
     },
     hesap: function (ic) {
@@ -3379,6 +3413,136 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         (eslesmeyen.length ? "<p><b>" + eslesmeyen.length + "</b> satır panelde bulunamadı:</p><div class='kay' style='max-height:180px'>" + eslesmeyen.map(esc).join("<br>") + "</div>" : "") +
         "<p class='soluk' style='margin-bottom:0'>Kalıcı olması için GitHub'a yükleyin.</p>", foot: '<button class="btn ana" data-x>Tamam</button>' });
     } catch (er) { toast("Excel okunamadı: " + (er && er.message ? er.message : er), "kotu"); }
+  }
+
+  /* =====================================================================
+     SATINALMA TAKİBİ: ⏰ teslimi geçmiş, ⌛ tarih bekleyen (satınalmacıya göre)
+     ===================================================================== */
+  var VARS_KISILER = ["kaya, huseyin", "dogan, okan", "polat, fikri erbey"];
+  function varsayilanKisiler(ps) { return ps.filter(function (p) { return VARS_KISILER.indexOf(C.fold(p).replace(/\s+/g, " ").trim()) >= 0; }); }
+  function tarihGun() { var g = parseInt((S.opts || {}).tarihGun, 10); return g > 0 ? g : 60; }
+  function kisa(s, n) { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; }
+  function gunFark(a, b) { return Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 86400000); }
+  function gecikme(t, bugun) {
+    var du = C.satDurum(t);
+    if ((du === "Siparişte" || du === "Eksik geldi") && t.gt && t.gt < bugun) return gunFark(t.gt, bugun);
+    return 0;
+  }
+  function takipListe() {
+    var bugun = todayISO(), sinir = new Date(Date.now() - tarihGun() * 86400000).toISOString().slice(0, 10);
+    var sel = (S.sat && S.sat.sel) || {}, kp = sel.persons && sel.persons.length ? sel.persons : null;
+    var kodYer = {}; S.items.forEach(function (it, i) { if (it.kod && kodYer[it.kod] === undefined) kodYer[it.kod] = i; });
+    var gec = [], bek = [];
+    ((S.sat && S.sat.rows) || []).forEach(function (t) {
+      if (kp && kp.indexOf(t.ks) < 0) return;
+      var du = C.satDurum(t), g = gecikme(t, bugun), yer = kodYer[t.kod];
+      var x = { t: t, du: du, yer: yer === undefined ? -1 : yer, sa: t.sa || "" };
+      if (g > 0) { x.gun = g; gec.push(x); }
+      else if ((du === "Siparişte" || du === "İşlemde" || du === "Eksik geldi") && !t.gt && t.tt && t.tt < sinir) { x.gun = gunFark(t.tt, bugun); bek.push(x); }
+    });
+    function grupla(L) {
+      var g = {}; L.forEach(function (x) { var k = x.sa || "(Satınalmacı atanmamış)"; (g[k] = g[k] || []).push(x); });
+      return Object.keys(g).map(function (k) { var r = g[k].sort(function (a, b) { return b.gun - a.gun; }); return { sa: k, atanmamis: !r[0].sa, rows: r, max: r[0].gun }; })
+        .sort(function (a, b) { return b.max - a.max; });
+    }
+    return { gec: grupla(gec), bek: grupla(bek), nGec: gec.length, nBek: bek.length, bugun: bugun, gunSinir: tarihGun() };
+  }
+  function takipRozet() {
+    var b = $("b-takip"); if (!b) return;
+    var var_ = !!(S.sat && S.sat.rows && S.sat.rows.length); b.hidden = !var_; if (!var_) return;
+    var L = takipListe(), r = b.querySelector(".rozet"); r.textContent = L.nGec; r.hidden = !L.nGec;
+  }
+  function takipTablo(gruplar, tur) {
+    if (!gruplar.length) return '<p class="soluk">' + (tur === "gec" ? "Teslim tarihi geçmiş sipariş yok. 👍" : "Tarih bekleyen talep yok. 👍") + "</p>";
+    return gruplar.map(function (g) {
+      return '<div class="tk-grup"><div class="tk-bas' + (g.atanmamis ? " atanmamis" : "") + '"><b>' + esc(g.sa) + "</b>" + (g.atanmamis ? ' <span class="etk e-kod">Satınalmacı atanmamış</span>' : "") +
+        '<span class="soluk">' + g.rows.length + " kalem · en çok " + g.max + " gün</span></div>" +
+        '<div class="kay"><table class="mini"><tr><th>Talep No</th><th>Stok Kodu</th><th>Malzeme</th><th>Talep sahibi</th><th>Talep tarihi</th>' + (tur === "gec" ? "<th>Geleceği tarih</th><th>Gecikme</th>" : "<th>Bekleme</th>") +
+        "<th>Durum</th><th>Tedarikçi</th><th></th></tr>" +
+        g.rows.map(function (x) {
+          var t = x.t;
+          return "<tr><td><b>" + esc(t.no) + "</b>" + (t.sira ? '<span class="soluk">/' + esc(t.sira) + "</span>" : "") + "</td><td><code>" + esc(t.kod) + "</code></td><td title=\"" + esc(t.ad || "") + "\">" + esc(kisa(t.ad || (x.yer >= 0 ? S.items[x.yer].tan : ""), 70)) + "</td><td>" + esc(t.ks) + "</td><td>" + isoDay(t.tt) +
+            "</td>" + (tur === "gec" ? "<td>" + isoDay(t.gt) + '</td><td><span class="etk gecikmis">' + x.gun + " gün</span></td>" : '<td><span class="etk e-kod">' + x.gun + " gün</span></td>") +
+            '<td><span class="etk d-' + x.du.split(" ")[0] + '">' + esc(x.du) + "</span></td><td title=\"" + esc(t.ted || "") + "\">" + esc(kisa(t.ted || "", 28)) + "</td><td>" + (x.yer >= 0 ? '<button class="btn kucuk" data-git="' + x.yer + '" title="Paneldeki kalemi göster">→</button>' : "") + "</td></tr>";
+        }).join("") + "</table></div></div>";
+    }).join("");
+  }
+  function openTakip(ozetModu) {
+    if (!S.sat || !S.sat.rows || !S.sat.rows.length) { toast("Önce satınalma dosyası yükleyin.", "kotu"); return; }
+    var L = takipListe(), tab = "gec";
+    var kp = (S.sat.sel || {}).persons, kisi = kp && kp.length ? kp.join(" · ") : "tüm kişiler";
+    var m = modal({ head: "<h2>" + (ozetModu ? "Satınalma yüklendi — gecikme özeti" : "⏰ Satınalma takibi") + '</h2><div class="alt">Talep sahipleri: ' + esc(kisi) + "</div>",
+      body: '<div class="seg" id="tk-tab"><button data-t="gec" class="aktif">⏰ Teslimi geçmiş (' + L.nGec + ')</button><button data-t="bek">⌛ Tarih bekleyen (' + L.nBek + ")</button></div>" +
+        '<div id="tk-ac" class="soluk" style="margin:8px 0 10px;font-size:12px"></div><div id="tk-ic"></div>',
+      foot: '<button class="btn" data-x>Kapat</button><button class="btn" id="tk-pdf">🖨 PDF</button><button class="btn ana" id="tk-xls">⬇ Excel</button>' });
+    function ciz() {
+      m.q("#tk-ac").innerHTML = tab === "gec" ? "Durumu <b>Siparişte</b> veya <b>Eksik geldi</b> olup <b>geleceği tarihi bugünden önce</b> olan talepler. Satınalmacıya göre gruplu, en çok geciken üstte."
+        : "Açık talep (Siparişte / İşlemde / Eksik geldi), <b>geleceği tarihi boş</b> ve talep tarihi <b>" + L.gunSinir + " günden eski</b>. Gün sınırı: ⚙ Ayarlar → Satınalma filtresi.";
+      m.q("#tk-ic").innerHTML = takipTablo(tab === "gec" ? L.gec : L.bek, tab);
+    }
+    ciz();
+    m.q("#tk-tab").onclick = function (e) { var b = e.target.closest("[data-t]"); if (!b) return; tab = b.getAttribute("data-t"); m.qa("#tk-tab button").forEach(function (x) { x.classList.toggle("aktif", x === b); }); ciz(); };
+    m.el.addEventListener("click", function (e) { var gb = e.target.closest("[data-git]"); if (gb) { m.close(); goTo(+gb.getAttribute("data-git")); } });
+    m.q("#tk-xls").onclick = function () { takipExcel(L); };
+    m.q("#tk-pdf").onclick = function () { takipPdf(L); };
+  }
+  async function takipExcel(L) {
+    var name = "Satinalma_Takip_" + todayISO() + ".xlsx";
+    var pick = await pickFile(name, "Excel dosyası", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".xlsx"); if (!pick) return;
+    busy("Excel hazırlanıyor…"); await tick();
+    try {
+      var EJ = excelJs(), wb = new EJ.Workbook(), ince = { style: "thin", color: { argb: XL.cizgi } };
+      var fill = function (a) { return { type: "pattern", pattern: "solid", fgColor: { argb: a } }; };
+      [["gec", "Teslimi geçmiş"], ["bek", "Tarih bekleyen"]].forEach(function (sp) {
+        var gec = sp[0] === "gec", ws = wb.addWorksheet(sp[1], { views: [{ state: "frozen", ySplit: 1 }] });
+        var cols = ["Satınalmacı", "Talep No", "Sıra", "Stok Kodu", "Malzeme Adı", "Talep Sahibi", "Talep Tarihi"].concat(gec ? ["Geleceği Tarih", "Gecikme (gün)"] : ["Bekleme (gün)"]).concat(["Durum", "Tedarikçi", "İstenen", "Gelen", "Panelde"]);
+        var W = { "Satınalmacı": 20, "Talep No": 9, "Sıra": 5, "Stok Kodu": 13, "Malzeme Adı": 42, "Talep Sahibi": 17, "Talep Tarihi": 11, "Geleceği Tarih": 11, "Gecikme (gün)": 9, "Bekleme (gün)": 9, "Durum": 11, "Tedarikçi": 28, "İstenen": 8, "Gelen": 8, "Panelde": 30 };
+        ws.columns = cols.map(function (h) { return { header: h, width: W[h] || 12 }; });
+        ws.getRow(1).height = 30;
+        ws.getRow(1).eachCell(function (c) { c.font = { bold: true, color: { argb: XL.beyaz } }; c.fill = fill(XL.lacivert); c.alignment = { vertical: "middle", horizontal: "center", wrapText: true }; });
+        (gec ? L.gec : L.bek).forEach(function (g) {
+          var gr = ws.addRow([g.sa + "  —  " + g.rows.length + " kalem, en çok " + g.max + " gün"]);
+          ws.mergeCells(gr.number, 1, gr.number, cols.length); gr.getCell(1).font = { bold: true, color: { argb: g.atanmamis ? XL.kirmizi : XL.lacivert } }; gr.getCell(1).fill = fill(XL.gri);
+          g.rows.forEach(function (x) {
+            var t = x.t, it = x.yer >= 0 ? S.items[x.yer] : null;
+            var v = [g.sa, t.no, t.sira, t.kod, t.ad || (it ? it.tan : ""), t.ks, isoDay(t.tt)].concat(gec ? [isoDay(t.gt), x.gun] : [x.gun])
+              .concat([x.du, t.ted || "", t.ist, t.gel, it ? S.sheets[it.s].name + (it.sis ? " / " + it.sis : "") : ""]);
+            var r = ws.addRow(v);
+            r.eachCell({ includeEmpty: true }, function (c, ci) { c.border = { bottom: ince }; c.alignment = { vertical: "top", wrapText: cols[ci - 1] === "Malzeme Adı" || cols[ci - 1] === "Tedarikçi" || cols[ci - 1] === "Panelde" }; });
+            r.getCell(4).numFmt = "@";
+            var gc = r.getCell(gec ? 9 : 8); gc.font = { bold: true, color: { argb: XL.kirmizi } }; gc.alignment = { horizontal: "center", vertical: "top" };
+          });
+        });
+        ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
+        ws.pageSetup = { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "1:1", margins: { left: 0.25, right: 0.25, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } };
+        ws.headerFooter = { oddHeader: "&L&B" + sp[1] + "&R" + todayISO().split("-").reverse().join("."), oddFooter: "&CSayfa &P / &N" };
+      });
+      var blob = new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      busy(""); await writeOut(pick, blob, name, "Excel");
+    } catch (e) { busy(""); saveError("Excel oluşturulamadı", e, null, name); }
+  }
+  function takipPdf(L) {
+    var css = "body{font:10px Arial,sans-serif;margin:0;color:#111}h1{font-size:15px;margin:0 0 2px;color:#1e4e79}h2{font-size:12.5px;margin:14px 0 4px;color:#1e4e79;page-break-after:avoid}" +
+      "p{margin:2px 0 8px;color:#555}table{border-collapse:collapse;width:100%;margin-bottom:6px}th{background:#1e4e79;color:#fff;text-align:left;padding:3px 4px;font-size:9.5px}" +
+      "td{border-bottom:1px solid #ccd;padding:2px 4px;vertical-align:top}tr{page-break-inside:avoid}.g td{background:#eef1f5;font-weight:bold;padding:4px}.g.a td{color:#c00000}.k{color:#c00000;font-weight:bold;text-align:center}" +
+      "@page{size:A4 landscape;margin:10mm}";
+    function blok(gruplar, gec) {
+      if (!gruplar.length) return "<p>Kayıt yok.</p>";
+      return "<table><thead><tr><th>Talep No</th><th>Stok Kodu</th><th>Malzeme</th><th>Talep sahibi</th><th>Talep tarihi</th>" + (gec ? "<th>Geleceği tarih</th><th>Gecikme</th>" : "<th>Bekleme</th>") + "<th>Durum</th><th>Tedarikçi</th></tr></thead><tbody>" +
+        gruplar.map(function (g) {
+          return '<tr class="g' + (g.atanmamis ? " a" : "") + '"><td colspan="' + (gec ? 9 : 8) + '">' + esc(g.sa) + " — " + g.rows.length + " kalem, en çok " + g.max + " gün</td></tr>" +
+            g.rows.map(function (x) { var t = x.t; return "<tr><td>" + esc(t.no) + "</td><td>" + esc(t.kod) + "</td><td>" + esc(t.ad || "") + "</td><td>" + esc(t.ks) + "</td><td>" + isoDay(t.tt) + "</td>" + (gec ? "<td>" + isoDay(t.gt) + "</td>" : "") + '<td class="k">' + x.gun + " gün</td><td>" + esc(x.du) + "</td><td>" + esc(t.ted || "") + "</td></tr>"; }).join("");
+        }).join("") + "</tbody></table>";
+    }
+    var html = "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Satınalma takibi " + todayISO() + "</title><style>" + css + "</style></head><body>" +
+      "<h1>Satınalma takibi — " + todayISO().split("-").reverse().join(".") + "</h1><p>Talep sahipleri: " + esc(((S.sat.sel || {}).persons || []).join(" · ") || "tüm kişiler") + " · Dosya: " + esc(S.sat.file || "") + "</p>" +
+      "<h2>⏰ Teslimi geçmiş siparişler (" + L.nGec + ")</h2>" + blok(L.gec, true) +
+      "<h2 style='page-break-before:always'>⌛ Tarih bekleyen talepler (" + L.nBek + ") — " + L.gunSinir + " günden eski, geleceği tarihi boş</h2>" + blok(L.bek, false) + "</body></html>";
+    var fr = document.createElement("iframe"); fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+    document.body.appendChild(fr);
+    var dc = fr.contentWindow.document; dc.open(); dc.write(html); dc.close();
+    setTimeout(function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast("Yazdırma açılamadı: " + e.message, "kotu"); } setTimeout(function () { fr.remove(); }, 60000); }, 300);
+    toast("Yazdırma penceresinde hedef olarak “PDF olarak kaydet”i seçin.", "");
   }
   /* ---------- kaydet (panel dosyası) ---------- */
   function idb(cb) {

@@ -338,6 +338,25 @@ html[data-tema="endustri"] .ust { border-bottom: 4px solid transparent; border-i
 .sis-sec .sis-x { border: 0; background: var(--brand2); color: #fff; border-radius: 50%; width: 20px; height: 20px; line-height: 18px; padding: 0; font-weight: 700; }
 html[data-tema="gece"] .sis-sec select option { background: #172235; }
 @media (max-width: 720px) { .sis-sec select { max-width: 210px; font-size: 16px; } }
+
+/* ---- A adımı ---- */
+.sis-no-gir { width: 58px; text-align: center; font-weight: 700; padding: 5px 4px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.forma-ekle { border: 1.5px solid var(--ok); color: var(--ok); background: var(--surface); border-radius: 6px; width: 22px; height: 20px; line-height: 16px; padding: 0; font-weight: 800; font-size: 12px; margin-left: 5px; vertical-align: 1px; cursor: pointer; }
+.forma-ekle:hover { background: var(--ok); color: #fff; }
+.ciz-etk { display: inline-block; margin-top: 3px; background: var(--purple-soft); color: var(--purple); border-radius: 5px; padding: 1px 5px; font-size: 10.5px; font-weight: 600; white-space: nowrap; letter-spacing: -.1px; }
+.kod-sat { white-space: nowrap; }
+.etk.e-kritik { background: var(--bad-soft); color: var(--bad); font-weight: 700; }
+.c-kritik { border-color: var(--bad); color: var(--bad); }
+.c-kritik.secili { background: var(--bad); color: #fff; }
+th .ara-ik { cursor: pointer; opacity: .55; margin-left: 4px; font-size: 11px; }
+th .ara-ik:hover, th .ara-ik.on { opacity: 1; }
+th .kol-ara-kap { display: flex; gap: 3px; margin-top: 4px; }
+th .kol-ara { width: 100%; min-width: 0; padding: 3px 6px; font-size: 12px; font-weight: 500; border-radius: 5px; border: 1px solid rgba(255,255,255,.5); background: #fff; color: #222; }
+th .kol-x { border: 0; background: rgba(255,255,255,.25); color: #fff; border-radius: 4px; padding: 0 6px; cursor: pointer; }
+.resim-sec { display: inline-flex; border: 1.5px solid var(--line); border-radius: 8px; overflow: hidden; vertical-align: middle; }
+.resim-sec button { border: 0; background: var(--surface); color: var(--ink); padding: 5px 10px; font-size: 12px; cursor: pointer; border-right: 1px solid var(--line); }
+.resim-sec button:last-child { border-right: 0; }
+.resim-sec button.aktif { background: var(--brand2); color: #fff; font-weight: 700; }
 /* ---- mobil / PWA ---- */
 #uygulama { height: 100vh; height: 100dvh; }
 .ust { padding-top: max(10px, env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
@@ -886,11 +905,16 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   }
 
   /* ---------- çizim no / imalat ---------- */
-  var RX_DRW = /(?:DRW\.?\s*NO|DRWNO|DRW|DRAW(?:ING)?\.?\s*NO|DWG\.?\s*NO|Ç[İI]Z[İI]M\s*NO|CIZIM\s*NO|RES[İI]M\s*NO)\s*[:.=]\s*([A-Z0-9İ][A-Z0-9İ\-._]{2,})|(?:DRW\.?\s*NO|DRWNO|DWG\.?\s*NO|Ç[İI]Z[İI]M\s*NO)\s+([A-Z0-9İ][A-Z0-9İ\-._]{2,})/i;
+  var RX_DRW = /(?:DRW\.?\s*NO|DRWNO|DRW|DRAW(?:ING)?\.?\s*NO|DWG\.?\s*NO|Ç[İI]Z[İI]M\s*NO|CIZIM\s*NO|RES[İI]M\s*NO)\s*[:.=]\s*([A-Z0-9İ][A-Z0-9İ\-._\/]{2,})|(?:DRW\.?\s*NO|DRWNO|DWG\.?\s*NO|Ç[İI]Z[İI]M\s*NO|CIZIM\s*NO)\s+([A-Z0-9İ][A-Z0-9İ\-._\/]{2,})/i;
   var RX_IZE = /(?:^|[^A-Z0-9])([Iİ]ZE-(?:\d{2})?[A-Z]-\d{3,5}(?:-[\d.]+)*)/i;
+  /* İZE çizim no: İZE/IZE + (tire | alt çizgi | boşluk) + 30J + ayraç + 0658 [+ -1.1-00] */
+  var RX_IZE2 = /(?:^|[^A-Z0-9])IZE[\s_\-]*((?:\d{2})?[A-Z])[\s_\-]*(\d{3,5})((?:[\-_][\d.]+)*)/i;
   var RX_IML = /(^|[^A-ZÇĞİÖŞÜ])(IML|İML|İMALAT|IMALAT)([^A-ZÇĞİÖŞÜ]|$)/i;
   function findDrawing(text) {
-    var t = String(text || "");
+    /* İ / I / i / Excel'in ayrık noktalı İ'si (I + U+0307) farkını kaldır */
+    var t = String(text || "").normalize("NFC").replace(/\u0307/g, "").replace(/İ/g, "I").replace(/ı/g, "i");
+    var mz = RX_IZE2.exec(t);
+    if (mz) return ("İZE-" + mz[1].toUpperCase() + "-" + mz[2] + (mz[3] || "")).replace(/[-._]+$/, "");
     var m = RX_DRW.exec(t);
     if (m) return (m[1] || m[2]).replace(/[-._]+$/, "");
     m = RX_IZE.exec(t);
@@ -1070,7 +1094,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       var text = it.tan + " " + (it.oz || "");
       var ciz = it.ciz || findDrawing(text) || findDrawing(g.desc);
       var tip = it.tip || (isImalatText(text) || isImalatText(g.desc) ? "I" : "O");
-      var cizYok = tip === "I" && (!ciz || /YAPILACAK|TAMAMLANIP/i.test(it.oz || ""));
+      /* teknik resim: elle seçim (Var/Yok) öncelikli; otomatikte imalat kalemi ve çizim no yoksa "resim alınmalı".
+         Özellikteki "ÇİZİM YAPILACAK" yazısı artık dikkate alınmaz. */
+      var cizYok = it.res === "var" ? false : it.res === "yok" ? true : (tip === "I" && !ciz);
       // satınalma
       var all = [], shown = [], acik = 0;
       g.codes.forEach(function (c) { (ix.sat[c.kod] || []).forEach(function (t) { all.push(t); }); });
@@ -1089,7 +1115,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         g: g, ieb: g.ieb, ize: g.ize, top: g.ieb + g.ize,
         raf: g.rafIEB || g.rafIZE ? { ieb: g.rafIEB, ize: g.rafIZE } : null,
         kodYok: !!it.kod && !g.found, kodsuz: !it.kod,
-        ciz: ciz, tip: tip, cizYok: cizYok,
+        ciz: ciz, tip: tip, cizYok: cizYok, res: it.res || "",
+        kritik: /kritik/.test(fold((it.ex || {})["Kullanım"] || "")),
         sat: shown, acik: acik, satAll: all.length,
         satTum: all.map(function (t) { return { t: t, du: satDurum(t) }; }).sort(function (a, b) { return a.t.tt < b.t.tt ? 1 : -1; }),
         hedef: numOrNull(it.min), eksik: 0, ortak: null
@@ -1150,7 +1177,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     return {
       v: state.v, sheets: state.sheets, items: items, nextId: state.nextId, erp: state.erp,
       sat: cols.talep ? state.sat : { date: state.sat && state.sat.date, sel: (state.sat || {}).sel, rows: [] },
-      people: state.people, userView: state.userView, view: state.view, opts: state.opts, history: [], gorunum: state.gorunum, biten: state.biten
+      people: state.people, userView: state.userView, view: state.view, opts: state.opts, history: [], gorunum: state.gorunum, biten: state.biten, sisNo: state.sisNo
     };
   }
 
@@ -1257,7 +1284,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   "use strict";
   var C = window.Core, Seal = window.Seal;
   var MK = "/*" + "V*/";
-  var SURUM = "Sürüm 2026-11-11 · PWA";
+  var SURUM = "Sürüm 2026-12-02 · PWA";
 
   /* ---------- şablon (kendini kaydetmek için) ---------- */
   var TEMPLATE = (function () {
@@ -1571,7 +1598,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     { k: "kod", t: "Kod bulunamadı", c: "c-kod", f: function (d) { return d.kodYok; } },
     { k: "sip", t: "Açık talebi var", c: "c-sip", f: function (d) { return d.talepVar; }, on: function () { return colOn("talep"); } },
     { k: "iml", t: "İmalat", c: "c-iml", f: function (d) { return d.tip === "I"; } },
-    { k: "ciz", t: "Teknik resim alınmalı", c: "c-ciz", f: function (d) { return d.cizYok; } }
+    { k: "ciz", t: "Teknik resim alınmalı", c: "c-ciz", f: function (d) { return d.cizYok; } },
+    { k: "kritik", t: "Kritik sarf", c: "c-kritik", always: true, f: function (d) { return d.kritik; }, on: function () { return (S.sheets[UI.sheet].ex || []).indexOf("Kullanım") >= 0; } }
   ];
   function searchText(i) {
     var it = S.items[i], d = R.D[i];
@@ -1590,9 +1618,12 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   function rowsOf(si, withChip, noSys) {
     var T = terms(), out = [], ch = withChip && UI.chip ? CHIPS.filter(function (c) { return c.k === UI.chip; })[0] : null;
     var sy = !noSys && UI.sys !== null && UI.sysSheet === si ? UI.sys : null;
+    var cq = !noSys && si === UI.sheet ? kolTerimler() : null;
+    if (ch && ch.on && !ch.on()) ch = null; // bu sayfada olmayan çip (ör. Kritik sarf) filtrelemesin
     for (var i = 0; i < S.items.length; i++) {
       if (S.items[i].s !== si) continue;
       if (sy !== null && (S.items[i].sis || "") !== sy) continue;
+      if (cq && !kolEsle(S.items[i], cq)) continue;
       if (ch && !ch.f(R.D[i])) continue;
       if (!matchQ(i, T)) continue;
       out.push(i);
@@ -1610,7 +1641,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     $("sekmeler").onclick = function (e) {
       if (e.target.closest("#sekme-ekle")) { openNewSheet(); return; }
       var b = e.target.closest(".sekme"); if (!b) return;
-      UI.sheet = +b.getAttribute("data-s"); UI.page = 0; UI.sortK = null; LS.set("sheet", UI.sheet);
+      UI.sheet = +b.getAttribute("data-s"); UI.page = 0; UI.sortK = null; UI.colq = {}; LS.set("sheet", UI.sheet);
       renderTabs(); renderChips(); renderTable();
     };
   }
@@ -1619,7 +1650,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     var base = rowsOf(UI.sheet, false), h = [];
     CHIPS.forEach(function (c) {
       if (c.on && !c.on()) return;
-      if (!chipOn(c.k)) return;
+      if (!c.always && !chipOn(c.k)) return;
       var n = 0; base.forEach(function (i) { if (c.f(R.D[i])) n++; });
       if (!n && UI.chip !== c.k) return;
       h.push('<button class="cip ' + c.c + (UI.chip === c.k ? " secili" : "") + '" data-c="' + c.k + '">' + c.t + "<b>" + fmt(n) + "</b></button>");
@@ -1636,7 +1667,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 
   /* ---------- tablo ---------- */
   var COLS = [
-    { k: "sis", h: "Sistem", w: 170 }, { k: "kod", h: "Stok Kodu", w: 112 }, { k: "tan", h: "Tanım", w: 330 }, { k: "oz", h: "Özellik", w: 170 },
+    { k: "sis", h: "Sistem", w: 170 }, { k: "kod", h: "Stok Kodu", w: 140 }, { k: "tan", h: "Tanım", w: 330 }, { k: "oz", h: "Özellik", w: 170 },
     { k: "bir", h: "Birim", w: 58 }, { k: "smik", h: "Sis. Mik.", w: 66, n: 1 }, { k: "min", h: "Min Stok", w: 70, n: 1 },
     { k: "ieb", h: "IEB", w: 66, n: 1 }, { k: "ize", h: "IZE", w: 62, n: 1 }, { k: "raf", h: "Raf", w: 130 },
     { k: "eksik", h: "Eksik Talep", w: 104 }, { k: "talep", h: "Talep / Durum", w: 170 }, { k: "not", h: "Not", w: 150 }
@@ -1644,7 +1675,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   var EDITABLE = { sis: 1, kod: 1, tan: 1, oz: 1, bir: 1, smik: 1, min: 1, not: 1 };
   function editing() { return UI.edit && admin(); }
   function activeCols() {
-    var cols = COLS.filter(function (c) { return c.k === "kod" || c.k === "tan" || (c.k === "eksik" ? eksikOn() : colOn(c.k)); });
+    var sisVar = S.items.some(function (it) { return it.s === UI.sheet && it.sis; });
+    var cols = COLS.filter(function (c) { if (c.k === "sis" && !sisVar && !editing()) return false; return c.k === "kod" || c.k === "tan" || (c.k === "eksik" ? eksikOn() : colOn(c.k)); });
     if (colOn("ex")) (S.sheets[UI.sheet].ex || []).forEach(function (x) { cols.push({ k: "ex:" + x, h: x, w: 96 }); });
     return cols;
   }
@@ -1687,7 +1719,11 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     }
     cols.forEach(function (c, ci) {
       var ar = UI.sortK === c.k ? (UI.sortD > 0 ? " ▲" : " ▼") : "";
-      h.push('<th data-k="' + esc(c.k) + '" data-ci="' + ci + '" style="text-align:' + colAlign(c) + '" title="' + esc(c.h) + ' — sıralamak için tıkla, genişlik için kenarı sürükle">' + esc(c.h) + ar + '<span class="tut"></span></th>');
+      var araOn = KOL_ARA[c.k] && UI.colq && UI.colq[c.k] !== undefined;
+      h.push('<th data-k="' + esc(c.k) + '" data-ci="' + ci + '" style="text-align:' + colAlign(c) + '" title="' + esc(c.h) + ' — sıralamak için tıkla, genişlik için kenarı sürükle">' + esc(c.h) + ar +
+        (KOL_ARA[c.k] ? '<span class="ara-ik' + (araOn ? " on" : "") + '" data-ak="' + c.k + '" title="Sadece bu sütunda ara">🔍</span>' : "") +
+        (araOn ? '<div class="kol-ara-kap"><input class="kol-ara" data-cq="' + c.k + '" value="' + esc(UI.colq[c.k]) + '" placeholder="' + esc(c.h) + ' içinde…"><button class="kol-x" data-cx="' + c.k + '" title="Kapat">×</button></div>' : "") +
+        '<span class="tut"></span></th>');
     });
     h.push("</tr></thead><tbody>");
     for (var r = from; r < to; r++) h.push(rowHtml(rows[r], cols));
@@ -1716,11 +1752,12 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       case "kod":
         if (it.kod) {
           var tt = "Detay için tıkla" + (d.ciz ? " · Çizim No: " + d.ciz : "");
-          v = '<button class="kod" data-kod="' + i + '" title="' + esc(tt) + '">' + esc(it.kod) + "</button>";
+          v = '<span class="kod-sat"><button class="kod" data-kod="' + i + '" title="' + esc(tt) + '">' + esc(it.kod) + '</button><button class="forma-ekle" data-fe="' + i + '" title="Çıkış formuna ekle">✓</button></span>';
           if (d.kodYok) v += '<br><span class="etk e-kod">Kod bulunamadı</span>';
         } else v = '<button class="kod" data-kod="' + i + '" title="Detay">— kodsuz —</button>';
         if (d.tip === "I") v += (it.kod ? " " : "<br>") + '<span class="etk e-iml" title="İmalat kalemi">İML</span>';
         if (d.cizYok) v += '<span class="etk e-ciz" title="Teknik resim alınmalı">Resim yok</span>';
+        if (d.ciz) v += '<br><span class="ciz-etk" title="Çizim No: ' + esc(d.ciz) + '">📐 ' + esc(cizKisa(d.ciz)) + "</span>";
         break;
       case "tan": v = esc(it.tan); break;
       case "oz": v = esc(it.oz); break;
@@ -1746,7 +1783,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         if (d.sat.length > 2) v += ' <span class="soluk">+' + (d.sat.length - 2) + "</span>";
         break;
       case "not": v = esc(it.not); break;
-      default: if (c.k.indexOf("ex:") === 0) { var x = (it.ex || {})[c.k.slice(3)]; v = typeof x === "number" ? fmt(x) : esc(x); if (typeof x === "number") cls = "say"; }
+      default: if (c.k.indexOf("ex:") === 0) {
+        var x = (it.ex || {})[c.k.slice(3)]; v = typeof x === "number" ? fmt(x) : esc(x); if (typeof x === "number") cls = "say";
+        if (c.k === "ex:Kullanım" && x) v = d.kritik ? '<span class="etk e-kritik" title="' + esc(x) + '">✓ Kritik</span>' : '<span title="' + esc(x) + '">' + esc(C.trim(String(x)).charAt(0) + C.fold(String(x)).slice(1).replace(/ sarf$/, "")) + "</span>";
+      }
     }
     return { v: v, cls: cls };
   }
@@ -1777,6 +1817,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   function bindTable(kap, cols) {
     kap.onclick = function (e) {
       if (e.target.classList.contains("tut")) return;
+      var fe = e.target.closest(".forma-ekle"); if (fe) { addToForm(+fe.getAttribute("data-fe")); return; }
+      var ak = e.target.closest(".ara-ik"); if (ak) { kolAraAc(ak.getAttribute("data-ak")); return; }
+      var cx = e.target.closest(".kol-x"); if (cx) { delete UI.colq[cx.getAttribute("data-cx")]; UI.page = 0; renderChips(); renderTable(); return; }
+      if (e.target.closest(".kol-ara-kap")) return;
       var k = e.target.closest(".kod, .kod-mini"); if (k) { openItem(+k.getAttribute("data-kod")); return; }
       if (e.target.id === "sec-hep") {
         var on = e.target.checked; CUR_ROWS.forEach(function (i) { if (on) UI.sel[S.items[i].id] = 1; else delete UI.sel[S.items[i].id]; });
@@ -1978,7 +2022,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     b.push('<div class="bolum"><h3>Tanım</h3><div class="tanim-kutu">' + (esc(it.tan) || '<span class="soluk">Tanım yok</span>') + "</div>" +
       (erpTan && C.normDesc(erpTan) !== C.normDesc(it.tan) ? '<div class="soluk" style="margin-top:4px">ERP tanımı: ' + esc(erpTan) + "</div>" : "") +
       (it.oz ? '<div style="margin-top:4px"><span class="soluk">Özellik:</span> ' + esc(it.oz) + "</div>" : "") + "</div>");
-    b.push('<div class="bolum"><div>' + tags + "</div></div>");
+    b.push('<div class="bolum"><div>' + tags + "</div>" + (a ? '<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="soluk">Teknik resim:</span><span class="resim-sec" id="resim-sec">' +
+      [["var", "Var"], ["yok", "Yok"], ["", "Otomatik"]].map(function (o) { return '<button type="button" data-res="' + o[0] + '"' + ((it.res || "") === o[0] ? ' class="aktif"' : "") + ">" + o[1] + "</button>"; }).join("") +
+      '</span><span class="soluk" style="font-size:11.5px">' + (it.res ? "Elle seçildi" : "Otomatik: " + (d.ciz ? "çizim no bulundu" : d.tip === "I" ? "imalat kalemi, çizim no yok" : "orijinal kod")) + "</span></div>" : "") + "</div>");
     var showStock = colOn("ieb") || colOn("ize");
     if (it.kod && showStock) {
       b.push('<div class="bolum"><div class="kart-satir">' +
@@ -2044,6 +2090,14 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     var m = modal({ head: head, body: b.join(""), foot: foot, focus: false });
     var kop = m.q("#kop"); if (kop) kop.onclick = function () { copyText(it.kod, kop); };
     m.q("#ekle").onclick = function () { m.close(); addToForm(i); };
+    var rs = m.q("#resim-sec");
+    if (rs) rs.onclick = function (e) {
+      var bt = e.target.closest("[data-res]"); if (!bt) return;
+      var v = bt.getAttribute("data-res"); if ((it.res || "") === v) return;
+      if (v) it.res = v; else delete it.res;
+      markDirty("Teknik resim (" + (it.kod || it.tan.slice(0, 25)) + "): " + (v === "var" ? "Var" : v === "yok" ? "Yok" : "Otomatik"));
+      recompute(); renderChips(); renderTable(); m.close(); openItem(i);
+    };
     if (a) m.q("#duz").onclick = function () { m.close(); openEdit(i); };
     m.el.addEventListener("click", function (e) { var gb = e.target.closest("[data-git]"); if (gb) { m.close(); goTo(+gb.getAttribute("data-git")); } });
   }
@@ -2431,13 +2485,24 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         ic.innerHTML = '<p style="margin-top:0">Bir sistemin adını değiştirince o sayfadaki tüm kalemlerinde değişir. Var olan bir sistemin adını yazarsanız iki sistem birleşir.</p>' +
           '<div class="alan" style="max-width:320px;margin-bottom:10px"><label for="sy-s">Sayfa</label><select id="sy-s">' +
           S.sheets.map(function (sh, j) { return '<option value="' + j + '"' + (j === si ? " selected" : "") + ">" + esc(sh.name) + "</option>"; }).join("") + "</select></div>" +
-          '<div style="margin-bottom:10px"><button class="btn kucuk ana" id="sy-yeni">＋ Yeni sistem</button></div>' +
-          '<table class="mini kisi-tablo"><tr><th style="width:44px;text-align:center">No</th><th>Sistem adı</th><th style="text-align:right;width:70px">Kalem</th><th style="width:90px"></th></tr>' +
+          '<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn kucuk ana" id="sy-yeni">＋ Yeni sistem</button><button class="btn kucuk" id="sy-noal" title="Sayfa | Sistem | No sütunlu Excel">📥 Numaraları Excel\'den al</button></div>' +
+          '<p class="soluk" style="margin:0 0 8px;font-size:12px">No: her sistemin bu sayfadaki kalıcı numarası. Değiştirmek için kutuya yazıp başka yere tıklayın; aynı numara iki sisteme verilemez. Yeni sistemlere sıradaki boş numara otomatik verilir.</p>' +
+          '<table class="mini kisi-tablo"><tr><th style="width:70px;text-align:center">No</th><th>Sistem adı</th><th style="text-align:right;width:70px">Kalem</th><th style="width:90px"></th></tr>' +
           order.map(function (k, j) {
-            return '<tr><td style="text-align:center;vertical-align:middle">' + (k ? '<span class="sis-no" style="margin:0">' + (order.filter(function (x) { return x; }).indexOf(k) + 1) + "</span>" : "") + '</td><td><input data-j="' + j + '" value="' + esc(k) + '" placeholder="(sistem adı boş)"></td><td style="text-align:right">' + cnt[k] +
+            return '<tr><td style="text-align:center;vertical-align:middle">' + (k ? '<input class="sis-no-gir" type="number" min="1" step="1" data-no="' + j + '" value="' + (sisMap(si)[k] || "") + '" title="Sistem numarası (bu sayfada benzersiz olmalı)">' : "") + '</td><td><input data-j="' + j + '" value="' + esc(k) + '" placeholder="(sistem adı boş)"></td><td style="text-align:right">' + cnt[k] +
               '</td><td><button class="btn kucuk ana" data-rn="' + j + '">Değiştir</button></td></tr>';
           }).join("") + "</table>";
         ic.querySelector("#sy-s").onchange = function () { si = +this.value; draw(); };
+        ic.onchange = function (e) {
+          var x = e.target; if (!x.classList.contains("sis-no-gir")) return;
+          var ad = order[+x.getAttribute("data-no")], mp = sisMap(si), v = parseInt(x.value, 10);
+          if (!(v > 0)) { x.value = mp[ad]; toast("Numara 1 veya daha büyük bir tam sayı olmalı.", "kotu"); return; }
+          var sahip = Object.keys(mp).filter(function (k) { return k !== ad && mp[k] === v && order.indexOf(k) >= 0; })[0];
+          if (sahip) { x.value = mp[ad]; toast(v + " numarası zaten '" + sahip + "' sisteminde. Önce onu değiştirin.", "kotu"); return; }
+          Object.keys(mp).forEach(function (k) { if (k !== ad && mp[k] === v) delete mp[k]; }); // artık olmayan sistemin eski kaydı
+          mp[ad] = v; sisNo.k = null; markDirty("Sistem no: " + ad + " → " + v + " (" + S.sheets[si].name + ")"); renderChips(); renderTable(); toast("Numara kaydedildi: " + v, "iyi");
+        };
+        ic.querySelector("#sy-noal").onclick = async function () { var f = await dosyaSec(".xlsx,.xls"); if (f) { await sisNoExcel(f); draw(); } };
         ic.onclick = function (e) {
           if (e.target.id === "sy-yeni") { var pp = e.target.closest(".perde"); if (pp) pp.remove(); openNewSystem(); return; }
           var b = e.target.closest("[data-rn]"); if (!b) return;
@@ -2445,6 +2510,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           if (nv === old) { toast("Ad değişmedi.", ""); return; }
           var n = 0; S.items.forEach(function (it) { if (it.s === si && (it.sis || "") === old) { it.sis = nv; delete it._s; n++; } });
           var merged = order.some(function (k, x) { return x !== j && k === nv; });
+          var mp = sisMap(si); if (old && mp[old]) { if (!merged && nv) mp[nv] = mp[old]; delete mp[old]; } sisNo.k = null;
           markDirty("Sistem adı: '" + (old || "(boş)") + "' → '" + (nv || "(boş)") + "' (" + S.sheets[si].name + ", " + n + " kalem" + (merged ? ", birleşti" : "") + ")");
           recompute(); renderAll(); draw(); toast(n + " kalemde sistem adı değişti" + (merged ? " (sistemler birleşti)." : "."), "iyi");
         };
@@ -3161,9 +3227,16 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   /* ---------- sistem numaraları + sistem filtresi ---------- */
   var SIS_LISTE = [];
   function sisListe(si) { var seen = {}, o = []; S.items.forEach(function (x) { if (x.s === si && x.sis && !seen[x.sis]) { seen[x.sis] = 1; o.push(x.sis); } }); return o; }
+  function sisMap(si) { /* ad -> kalıcı numara (S.sisNo[sayfa adı]); yeni sistemlere sıradaki boş numara */
+    var sh = S.sheets[si]; if (!sh) return {};
+    S.sisNo = S.sisNo || {}; var m = S.sisNo[sh.name] = S.sisNo[sh.name] || {}, max = 0;
+    Object.keys(m).forEach(function (k) { if (m[k] > max) max = m[k]; });
+    sisListe(si).forEach(function (n) { if (!(m[n] > 0)) m[n] = ++max; });
+    return m;
+  }
   function sisNo(si) {
     var key = si + "|" + S.items.length + "|" + (sisNo.v || 0);
-    if (sisNo.k !== key) { sisNo.k = key; sisNo.m = {}; sisListe(si).forEach(function (n, j) { sisNo.m[n] = j + 1; }); }
+    if (sisNo.k !== key) { sisNo.k = key; sisNo.m = sisMap(si); }
     return sisNo.m;
   }
   function sisDogrula() {
@@ -3171,12 +3244,13 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     if (UI.sys !== null && (UI.sysSheet !== UI.sheet || sisListe(UI.sheet).indexOf(UI.sys) < 0)) { UI.sys = null; UI.sysSheet = -1; }
   }
   function sisSecHtml() {
-    SIS_LISTE = sisListe(UI.sheet);
+    var nm = sisNo(UI.sheet);
+    SIS_LISTE = sisListe(UI.sheet).sort(function (a, b) { return (nm[a] || 0) - (nm[b] || 0); });
     if (SIS_LISTE.length < 2) return "";
     var cnt = {}; S.items.forEach(function (x) { if (x.s === UI.sheet && x.sis) cnt[x.sis] = (cnt[x.sis] || 0) + 1; });
     var on = UI.sys !== null;
     return '<label class="sis-sec' + (on ? " aktif" : "") + '" title="Numarasına göre tek bir sistemi göster">Sistem <select id="sis-sec"><option value="">Tümü (' + SIS_LISTE.length + " sistem)</option>" +
-      SIS_LISTE.map(function (n, j) { return '<option value="' + j + '"' + (UI.sys === n ? " selected" : "") + ">" + (j + 1) + ". " + esc(n) + " (" + cnt[n] + ")</option>"; }).join("") +
+      SIS_LISTE.map(function (n, j) { return '<option value="' + j + '"' + (UI.sys === n ? " selected" : "") + ">" + nm[n] + ". " + esc(n) + " (" + cnt[n] + ")</option>"; }).join("") +
       "</select>" + (on ? '<button type="button" class="sis-x" title="Tüm sistemleri göster">×</button>' : "") + "</label>";
   }
   function sisSec(ad) {
@@ -3194,6 +3268,64 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     var el = $("giris-bilgi"); if (!el) return;
     var t = { github: "☁ Veri GitHub'dan alındı (güncel)", pages: "☁ Veri GitHub Pages'ten alındı", cache: "📴 Çevrimdışı: bu cihazdaki son kopya", eski: "⚠ GitHub'daki güncel veriye ulaşılamadı; eski kopya", dosya: GH_SRC ? "📄 Dosyadaki veri (GitHub'a ulaşılamadı)" : "📄 Dosyadaki veri" }[VERI_KAYNAK];
     if (t) el.insertAdjacentHTML("beforeend", '<div class="soluk" style="font-size:11.5px;margin-top:6px">' + t + "</div>");
+  }
+
+  /* ---------- A adımı yardımcıları ---------- */
+  var KOL_ARA = { sis: 1, kod: 1, tan: 1, oz: 1 };
+  UI.colq = UI.colq || {};
+  function cizKisa(c) {
+    var n = String(c).normalize("NFC").replace(/\u0307/g, "").replace(/^[Iİiı]ZE[\s_\-]*/i, "İZE-");
+    var m = /^(İZE-[^-_\s]+[-_\s]+[^-_\s]+)/.exec(n); return m ? m[1].replace(/[_\s]+/g, "-") : (n.length > 22 ? n.slice(0, 21) + "…" : n);
+  }
+  function kolTerimler() {
+    var o = null; Object.keys(UI.colq || {}).forEach(function (k) { var t = C.fold(UI.colq[k] || "").split(/\s+/).filter(Boolean); if (t.length) { o = o || {}; o[k] = t; } });
+    return o;
+  }
+  function kolEsle(it, cq) {
+    for (var k in cq) { var v = C.fold(it[k] || ""); for (var j = 0; j < cq[k].length; j++) if (v.indexOf(cq[k][j]) < 0) return false; }
+    return true;
+  }
+  function kolAraAc(k) {
+    if (UI.colq[k] !== undefined && !UI.colq[k]) delete UI.colq[k]; else if (UI.colq[k] === undefined) UI.colq[k] = "";
+    renderTable(); var x = document.querySelector('.kol-ara[data-cq="' + k + '"]'); if (x) x.focus();
+  }
+  var KOL_T = null;
+  document.addEventListener("input", function (e) {
+    var x = e.target; if (!x.classList || !x.classList.contains("kol-ara")) return;
+    var k = x.getAttribute("data-cq"); UI.colq[k] = x.value; UI.page = 0;
+    clearTimeout(KOL_T);
+    KOL_T = setTimeout(function () {
+      var pos = x.selectionStart; renderChips(); renderTable();
+      var y = document.querySelector('.kol-ara[data-cq="' + k + '"]'); if (y) { y.focus(); try { y.setSelectionRange(pos, pos); } catch (er) {} }
+    }, 250);
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && e.target.classList && e.target.classList.contains("kol-ara")) { delete UI.colq[e.target.getAttribute("data-cq")]; renderChips(); renderTable(); } });
+  async function sisNoExcel(f) {
+    try {
+      var wbx = XLSX.read(await f.arrayBuffer(), { type: "array" });
+      var ad = wbx.SheetNames.filter(function (n) { return C.fold(n).indexOf("sistem") >= 0; })[0] || wbx.SheetNames[0];
+      var rows = C.sheetRows(XLSX, wbx.Sheets[ad]), h = C.findHeaderRow(rows, ["sayfa", "sistem", "no"]);
+      if (h < 0) { toast("Excel'de 'Sayfa | Sistem | No' başlıkları bulunamadı.", "kotu"); return; }
+      var f2 = rows[h].map(function (x) { return C.fold(C.trim(x)); }), cs = f2.indexOf("sayfa"), cy = f2.indexOf("sistem"), cn = f2.indexOf("no");
+      var yeni = {}, eslesmeyen = [], cakisma = [];
+      for (var r = h + 1; r < rows.length; r++) {
+        var row = rows[r] || [], sn = C.fold(C.trim(row[cs])), yn = C.fold(C.trim(row[cy])).replace(/\s+/g, " "), no = parseInt(row[cn], 10);
+        if (!sn || !yn || !(no > 0)) continue;
+        var si = -1; S.sheets.forEach(function (s, j) { if (C.fold(s.name) === sn) si = j; });
+        var gercek = si < 0 ? null : sisListe(si).filter(function (n) { return C.fold(n).replace(/\s+/g, " ") === yn; })[0];
+        if (!gercek) { eslesmeyen.push(C.trim(row[cy])); continue; }
+        var y = yeni[si] = yeni[si] || {};
+        if (Object.keys(y).some(function (k) { return y[k] === no && k !== gercek; })) cakisma.push(no + " (" + gercek + ")");
+        y[gercek] = no;
+      }
+      if (cakisma.length) { toast("Aynı numara birden fazla sisteme verilmiş: " + cakisma.slice(0, 5).join(", ") + ". Excel'i düzeltip tekrar deneyin.", "kotu"); return; }
+      var n = 0; S.sisNo = S.sisNo || {};
+      Object.keys(yeni).forEach(function (si) { S.sisNo[S.sheets[si].name] = yeni[si]; n += Object.keys(yeni[si]).length; sisMap(+si); });
+      sisNo.k = null; markDirty("Sistem numaraları Excel'den alındı: " + n + " sistem"); renderChips(); renderTable();
+      modal({ size: "dar", head: "<h2>Sistem numaraları alındı</h2>", body: "<p style='margin-top:0'><b>" + n + "</b> sistemin numarası güncellendi. Excel'de olmayan sistemlere sıradaki boş numara verildi.</p>" +
+        (eslesmeyen.length ? "<p><b>" + eslesmeyen.length + "</b> satır panelde bulunamadı:</p><div class='kay' style='max-height:180px'>" + eslesmeyen.map(esc).join("<br>") + "</div>" : "") +
+        "<p class='soluk' style='margin-bottom:0'>Kalıcı olması için GitHub'a yükleyin.</p>", foot: '<button class="btn ana" data-x>Tamam</button>' });
+    } catch (er) { toast("Excel okunamadı: " + (er && er.message ? er.message : er), "kotu"); }
   }
   /* ---------- kaydet (panel dosyası) ---------- */
   function idb(cb) {
